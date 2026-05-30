@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECON4103 — Cobweb Model Explorer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --navy:   #1b2a4a;
+  --blue:   #2c4f8c;
+  --gold:   #e8a020;
+  --lgold:  #fdf3e3;
+  --bg:     #f4f6fa;
+  --card:   #ffffff;
+  --text:   #1a1a2e;
+  --muted:  #6b7280;
+  --myopic:   #d94f4f;
+  --adaptive: #d4820a;
+  --rational: #1e7a4a;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Georgia, 'Times New Roman', serif; background: var(--bg); color: var(--text); font-size: 15px; }
+
+/* ── Header ── */
+header {
+  background: var(--navy); color: #fff;
+  padding: 1rem 2rem;
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 0.4rem;
+}
+header h1 { font-size: 1.15rem; font-weight: normal; letter-spacing: 0.02em; }
+header .sub { font-size: 0.8rem; color: #99aac4; }
+
+/* ── Tab nav ── */
+.tab-nav {
+  background: var(--navy);
+  padding: 0 2rem;
+  display: flex; gap: 0;
+  border-bottom: 2.5px solid var(--gold);
+}
+.tab-btn {
+  background: none; border: none; color: #99aac4;
+  padding: 0.65rem 1.3rem; cursor: pointer;
+  font-size: 0.88rem; font-family: inherit;
+  border-bottom: 3px solid transparent; margin-bottom: -2.5px;
+  transition: color 0.15s;
+}
+.tab-btn:hover { color: #fff; }
+.tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); font-weight: bold; }
+
+/* ── Params bar ── */
+#params-bar {
+  background: #fff; border-bottom: 1px solid #dde2ed;
+  padding: 0.85rem 2rem;
+  display: flex; flex-wrap: wrap; gap: 1.4rem; align-items: flex-end;
+}
+.param-group { display: flex; flex-direction: column; gap: 0.25rem; min-width: 150px; }
+.param-label { font-size: 0.8rem; color: var(--muted); display: flex; justify-content: space-between; }
+.param-label strong { color: var(--text); font-size: 0.88rem; }
+.param-hint { font-size: 0.72rem; color: #9ca3af; }
+input[type=range] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+.btn {
+  padding: 0.45rem 1.1rem; background: var(--blue); color: #fff;
+  border: none; border-radius: 4px; cursor: pointer;
+  font-family: inherit; font-size: 0.88rem; align-self: flex-end;
+  transition: background 0.15s;
+}
+.btn:hover { background: var(--navy); }
+.btn.sec { background: #fff; color: var(--blue); border: 1.5px solid var(--blue); }
+.btn.sec:hover { background: #eef2fb; }
+
+/* ── Main ── */
+main { padding: 1.4rem 2rem; max-width: 1080px; margin: 0 auto; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── Card ── */
+.card {
+  background: var(--card); border-radius: 8px;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.08);
+  padding: 1.4rem; margin-bottom: 1.2rem;
+}
+.card h2 {
+  font-size: 1rem; color: var(--navy);
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.35rem; border-bottom: 2px solid var(--lgold);
+}
+.card p { font-size: 0.85rem; color: var(--muted); line-height: 1.65; margin-bottom: 0.7rem; }
+.card p strong { color: var(--text); }
+
+/* ── Badges ── */
+.badge {
+  display: inline-block; padding: 0.25rem 0.75rem;
+  border-radius: 20px; font-size: 0.8rem; font-weight: bold; margin-right: 0.4rem;
+}
+.badge.info    { background: #e8eef8; color: var(--blue); }
+.badge.ok      { background: #e4f4ec; color: #1a6b3a; }
+.badge.warn    { background: #fdecea; color: #a01c00; }
+.badge.amber   { background: #fef8e7; color: #7a5a00; }
+
+/* ── Legend toggles ── */
+.legend-row { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
+.leg {
+  display: flex; align-items: center; gap: 0.35rem;
+  cursor: pointer; user-select: none;
+  font-size: 0.82rem; padding: 0.2rem 0.6rem;
+  border-radius: 4px; border: 1.5px solid transparent;
+  transition: opacity 0.15s;
+}
+.leg .dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+.leg.on { border-color: currentColor; }
+.leg.off { opacity: 0.35; }
+
+/* ── Charts ── */
+.ch { position: relative; height: 300px; }
+.ch-sm { position: relative; height: 210px; }
+
+/* ── Two-column grid ── */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+@media (max-width: 680px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* ── Insight box ── */
+.insight {
+  background: var(--lgold); border-left: 4px solid var(--gold);
+  padding: 0.75rem 1rem; border-radius: 0 5px 5px 0;
+  font-size: 0.84rem; line-height: 1.65; margin-top: 0.9rem;
+}
+.insight strong { color: var(--navy); }
+
+/* ── ACF bars ── */
+.acf-title { font-size: 0.76rem; color: #888; margin-bottom: 0.35rem; }
+.acf-row { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; }
+.acf-lbl { width: 28px; font-size: 0.76rem; color: var(--muted); text-align: right; }
+.acf-track { flex: 1; height: 16px; background: #eee; border-radius: 3px; overflow: hidden; }
+.acf-fill { height: 100%; border-radius: 3px; transition: width 0.35s; }
+.acf-num { width: 52px; font-size: 0.76rem; font-family: monospace; }
+
+/* ── Eigenvalue section ── */
+.mat-wrap { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.mat-bracket { font-size: 3.8rem; color: var(--navy); line-height: 0.95; }
+.mat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+.mat-grid input {
+  padding: 0.5rem; border: 1.5px solid #ccd0dd; border-radius: 4px;
+  font-size: 1.05rem; text-align: center; width: 90px;
+  font-family: 'Courier New', monospace;
+}
+.mat-grid input:focus { outline: none; border-color: var(--blue); }
+.eig-result { font-family: 'Courier New', monospace; font-size: 0.92rem; margin-top: 0.8rem; }
+.eig-label { font-family: Georgia; font-size: 0.82rem; color: var(--muted); }
+
+.class-badge {
+  display: inline-block; padding: 0.3rem 1rem;
+  border-radius: 20px; font-weight: bold; font-size: 0.88rem; margin-top: 0.5rem;
+}
+.sink          { background: #e4f4ec; color: #1a6b3a; }
+.source        { background: #fdecea; color: #a01c00; }
+.saddle        { background: #fef8e7; color: #7a5a00; }
+.spiral-sink   { background: #e6f0fb; color: #1a3f7a; }
+.spiral-source { background: #fbe6e6; color: #7a1a1a; }
+.center        { background: #f0e6fb; color: #4a1a7a; }
+
+/* ── Stats bar ── */
+.stats-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
+
+/* ── Sub-section headings ── */
+h3.series { font-size: 0.88rem; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ECON4103 &mdash; Cobweb Model &amp; Expectations Explorer</h1>
+  <span class="sub">Advanced Macroeconomic Analysis &nbsp;|&nbsp; UNSW Sydney &nbsp;|&nbsp; 2026</span>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" data-tab="dynamics">Price Dynamics</button>
+  <button class="tab-btn" data-tab="errors">Forecast Errors</button>
+  <button class="tab-btn" data-tab="irf">Impulse Responses</button>
+  <button class="tab-btn" data-tab="eigenvalues">Eigenvalue Explorer</button>
+</nav>
+
+<!-- Shared parameters bar (hidden on eigenvalues tab) -->
+<div id="params-bar">
+  <div class="param-group">
+    <div class="param-label">Supply elasticity &nbsp;<strong id="d-val">0.70</strong></div>
+    <div class="param-hint">d/b &nbsp;·&nbsp; myopic stable iff d/b &lt; 1</div>
+    <input type="range" id="sl-d" min="0.10" max="1.90" step="0.05" value="0.70">
+  </div>
+  <div class="param-group">
+    <div class="param-label">Adaptive gain &lambda; &nbsp;<strong id="lam-val">0.30</strong></div>
+    <div class="param-hint">weight on latest observed price</div>
+    <input type="range" id="sl-lam" min="0.05" max="1.00" step="0.05" value="0.30">
+  </div>
+  <div class="param-group">
+    <div class="param-label">Shock persistence &rho; &nbsp;<strong id="rho-val">0.50</strong></div>
+    <div class="param-hint">AR(1) coefficient on supply shock</div>
+    <input type="range" id="sl-rho" min="0.00" max="0.99" step="0.01" value="0.50">
+  </div>
+  <div class="param-group">
+    <div class="param-label">Shock std dev &sigma; &nbsp;<strong id="sig-val">0.10</strong></div>
+    <div class="param-hint">volatility of innovations &epsilon;<sub>t</sub></div>
+    <input type="range" id="sl-sig" min="0.01" max="0.40" step="0.01" value="0.10">
+  </div>
+  <button class="btn" id="btn-shocks">&#8635; New Shocks</button>
+</div>
+
+<main>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 1 · Price Dynamics
+══════════════════════════════════════════════════════════ -->
+<div class="tab-content active" id="tab-dynamics">
+  <div class="card">
+    <h2>How do prices evolve under different expectations?</h2>
+    <p>
+      Model: demand <strong>Q<sup>d</sup><sub>t</sub> = 1 &minus; P<sub>t</sub></strong>,
+      supply <strong>Q<sup>s</sup><sub>t</sub> = d &middot; E<sub>t&minus;1</sub>P<sub>t</sub> + u<sub>t</sub></strong>
+      (normalised b&nbsp;=&nbsp;1). Market clearing gives
+      <strong>P<sub>t</sub> = 1/(1+d) &minus; d/(1+d)&middot;(E<sub>t&minus;1</sub>P<sub>t</sub> &minus; P<sup>RE</sup><sub>t</sub>) &minus; u<sub>t</sub></strong>.
+      The three regimes differ only in how agents form E<sub>t&minus;1</sub>P<sub>t</sub>.
+    </p>
+    <div class="stats-row" id="dyn-stats"></div>
+    <div class="legend-row" id="dyn-legend">
+      <div class="leg on" data-s="myopic"   style="color:var(--myopic)">
+        <span class="dot" style="background:var(--myopic)"></span>Myopic (E<sub>t&minus;1</sub>P<sub>t</sub> = P<sub>t&minus;1</sub>)
+      </div>
+      <div class="leg on" data-s="adaptive" style="color:var(--adaptive)">
+        <span class="dot" style="background:var(--adaptive)"></span>Adaptive (&lambda; updating)
+      </div>
+      <div class="leg on" data-s="rational" style="color:var(--rational)">
+        <span class="dot" style="background:var(--rational)"></span>Rational expectations
+      </div>
+    </div>
+    <div class="ch"><canvas id="c-dyn"></canvas></div>
+    <div class="insight" id="dyn-insight"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 2 · Forecast Errors
+══════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-errors">
+  <div class="card">
+    <h2>Are forecast errors predictable?</h2>
+    <p>
+      Muth (1961): &ldquo;information is scarce, and the economic system generally does not waste it.&rdquo;
+      Under rational expectations, the forecast error e<sub>t</sub> = P<sub>t</sub> &minus; E<sub>t&minus;1</sub>P<sub>t</sub>
+      equals the unpredictable innovation &minus;&epsilon;<sub>t</sub> — it is <strong>white noise</strong>.
+      Myopic and adaptive expectations leave predictable patterns in the errors — they waste information.
+      The autocorrelation bars below show how much each error can be predicted from its own past.
+    </p>
+    <div class="grid2">
+      <div>
+        <h3 class="series" style="color:var(--myopic)">Myopic forecast errors &nbsp;P<sub>t</sub> &minus; P<sub>t&minus;1</sub></h3>
+        <div class="ch-sm"><canvas id="c-err-m"></canvas></div>
+        <div id="acf-m" style="margin-top:0.7rem;"></div>
+      </div>
+      <div>
+        <h3 class="series" style="color:var(--adaptive)">Adaptive forecast errors &nbsp;P<sub>t</sub> &minus; EP<sub>t</sub></h3>
+        <div class="ch-sm"><canvas id="c-err-a"></canvas></div>
+        <div id="acf-a" style="margin-top:0.7rem;"></div>
+      </div>
+    </div>
+    <div style="margin-top:1.1rem; max-width:540px;">
+      <h3 class="series" style="color:var(--rational)">Rational expectations forecast errors &nbsp;P<sub>t</sub> &minus; E<sub>t&minus;1</sub>P<sub>t</sub></h3>
+      <div class="ch-sm"><canvas id="c-err-r"></canvas></div>
+      <div id="acf-r" style="margin-top:0.7rem;"></div>
+    </div>
+    <div class="insight" style="margin-top:1rem;">
+      <strong>Key insight:</strong> Adaptive expectations
+      produce forecast errors that depend on past prices — that is exactly the serial correlation you see
+      in the ACF bars above. The RE solution eliminates this by setting the price expectation to the
+      model-consistent value so no past information is left unused.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 3 · Impulse Responses
+══════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-irf">
+  <div class="card">
+    <h2>Impulse response to a unit supply shock</h2>
+    <p>
+      A single unit innovation &epsilon;<sub>0</sub>&nbsp;=&nbsp;1 hits at t&nbsp;=&nbsp;0; all subsequent innovations are zero.
+      The plot shows &part;P<sub>t</sub>/&part;&epsilon;<sub>0</sub> for each expectations regime.
+      <strong>Can you derive this analytically? Try computing ∂P<sub>t</sub>/∂ε<sub>0</sub> for each period.</strong>
+    </p>
+    <div class="legend-row" id="irf-legend">
+      <div class="leg on" data-s="myopic"   style="color:var(--myopic)">
+        <span class="dot" style="background:var(--myopic)"></span>Myopic
+      </div>
+      <div class="leg on" data-s="adaptive" style="color:var(--adaptive)">
+        <span class="dot" style="background:var(--adaptive)"></span>Adaptive
+      </div>
+      <div class="leg on" data-s="rational" style="color:var(--rational)">
+        <span class="dot" style="background:var(--rational)"></span>Rational
+      </div>
+    </div>
+    <div class="ch"><canvas id="c-irf"></canvas></div>
+    <div class="insight" id="irf-insight"></div>
+  </div>
+  <div class="card">
+    <h2>The RE impulse response formula</h2>
+    <p>
+      With an AR(1) shock u<sub>t</sub>&nbsp;=&nbsp;&rho;u<sub>t&minus;1</sub>&nbsp;+&nbsp;&epsilon;<sub>t</sub>,
+      the rational expectations solution is
+      <strong>P<sub>t</sub>&nbsp;=&nbsp;P*&nbsp;&minus;&nbsp;&rho;u<sub>t&minus;1</sub>/(1+d)&nbsp;&minus;&nbsp;&epsilon;<sub>t</sub></strong>.
+      Differentiating with respect to &epsilon;<sub>0</sub>:
+    </p>
+    <p style="font-family:monospace; padding:0.4rem 1rem; background:#f8f8fc; border-radius:4px;">
+      &kappa;<sub>0</sub> = &minus;1<br>
+      &kappa;<sub>j</sub> = &minus;&rho;<sup>j</sup>/(1+d) &nbsp; for j &ge; 1
+    </p>
+    <p>
+      The <strong>impact effect</strong> (&kappa;<sub>0</sub>&nbsp;=&nbsp;&minus;1) is independent of d —
+      the shock hits regardless of how elastic supply is. Subsequent effects decay at rate &rho; and
+      are dampened by 1/(1+d): higher supply elasticity (larger d) absorbs the shock faster.
+      Change the sliders above and watch the IRF shape update.
+    </p>
+    <div class="insight" id="irf-formula"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 4 · Eigenvalue Explorer
+══════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-eigenvalues">
+  <div class="card">
+    <h2>Eigenvalue &amp; stability explorer</h2>
+    <p>
+      Enter the four entries of a 2&times;2 matrix <strong>A</strong>. The tool computes eigenvalues,
+      the trace, the determinant, and classifies stability of the system
+      <strong>x<sub>t+1</sub> = Ax<sub>t</sub></strong>.
+      This is the core of the Blanchard&ndash;Kahn theorem used throughout the course
+      and central to understanding stability in rational expectations models.
+    </p>
+    <div class="mat-wrap">
+      <span class="mat-bracket">&#91;</span>
+      <div class="mat-grid">
+        <input type="number" id="m11" value="0.80" step="0.05">
+        <input type="number" id="m12" value="0.30" step="0.05">
+        <input type="number" id="m21" value="0.20" step="0.05">
+        <input type="number" id="m22" value="1.20" step="0.05">
+      </div>
+      <span class="mat-bracket">&#93;</span>
+      <button class="btn" id="btn-eig" style="margin-left:1rem;">Compute</button>
+    </div>
+    <div id="eig-out" style="display:none;">
+      <div class="stats-row" id="eig-stats"></div>
+      <div class="eig-result" id="eig-display"></div>
+      <div id="eig-class"></div>
+      <div class="insight" id="eig-insight" style="margin-top:0.9rem;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Preset examples from macroeconomics</h2>
+    <p>Click a preset to load it and see how eigenvalues relate to economic behaviour.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:0.5rem;">
+      <button class="btn sec preset" data-m="0.90,0,0,0.70">Stable sink</button>
+      <button class="btn sec preset" data-m="0.80,0.30,0.20,1.20">Saddle path (1 jump var)</button>
+      <button class="btn sec preset" data-m="0.75,0.45,-0.45,0.75">Spiral sink (complex)</button>
+      <button class="btn sec preset" data-m="1.30,0.20,0.10,1.50">Unstable source</button>
+      <button class="btn sec preset" data-m="0.95,0,-0.08,1.10">NK-like (tightness saddle)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Blanchard&ndash;Kahn in one paragraph</h2>
+    <p>
+      In a rational expectations model with <strong>n<sub>k</sub> predetermined</strong> variables
+      and <strong>n<sub>q</sub> jump (forward-looking)</strong> variables, the system
+      E<sub>t</sub>Y<sub>t+1</sub> = MY<sub>t</sub> + Gx<sub>t</sub> has a
+      <strong>unique bounded equilibrium</strong> if and only if the number of eigenvalues
+      of M <em>outside</em> the unit circle equals n<sub>q</sub>.
+    </p>
+    <ul style="font-size:0.85rem;line-height:1.9;margin:0.4rem 0 0 1.4rem;">
+      <li><strong>Saddle path</strong> (1 unstable root, 1 predetermined + 1 jump variable): unique equilibrium — the jump variable lands on the stable arm.</li>
+      <li><strong>All roots inside</strong>: if all variables are predetermined, any initial condition converges. If there is a jump variable, there are infinitely many solutions.</li>
+      <li><strong>All roots outside</strong>: explosive unless all variables can jump — then the unique solution is the steady state.</li>
+    </ul>
+    <div class="insight">
+      <strong>Think about it:</strong> in the cobweb model, price P<sub>t</sub> is a non-predetermined (jump) variable.
+      When the characteristic equation yields two roots, we select the stable one because boundedness
+      rules out the explosive path &mdash; the economy cannot diverge forever.
+      Load the &ldquo;Saddle path&rdquo; preset above to see this geometry.
+    </div>
+  </div>
+</div><!-- end eigenvalues tab -->
+
+</main><!-- end main -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+const T = 80;
+const AC = 1.0;  // normalised (a-c)/b = 1
+
+let p = { d: 0.70, lam: 0.30, rho: 0.50, sig: 0.10 };
+let shocks = null;
+let charts = {};
+let vis = { myopic: true, adaptive: true, rational: true };
+
+// ═══════════════════════════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════════════════════════
+function randn() {
+  let u; do { u = Math.random(); } while (!u);
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+}
+
+function genShocks(T, rho, sig) {
+  const eps = [], u = [];
+  for (let t = 0; t < T; t++) {
+    eps.push(sig * randn());
+    u.push(t === 0 ? eps[0] : rho * u[t-1] + eps[t]);
+  }
+  return { u, eps };
+}
+
+function acf(arr, maxlag) {
+  const n = arr.length;
+  const mu = arr.reduce((a,b) => a+b, 0) / n;
+  const v  = arr.reduce((s,x) => s + (x-mu)**2, 0) / n || 1e-12;
+  return Array.from({length: maxlag}, (_, lag) => {
+    let c = 0;
+    for (let t = lag+1; t < n; t++) c += (arr[t]-mu)*(arr[t-lag-1]-mu);
+    return c / ((n-lag-1) * v);
+  });
+}
+
+function cap(x, lim=20) { return Math.abs(x) > lim ? NaN : x; }
+
+// ═══════════════════════════════════════════════════════════════════
+// SIMULATIONS  (normalised b=1, (a-c)/b = AC = 1)
+// ═══════════════════════════════════════════════════════════════════
+// P_t = AC - d·E_{t-1}P_t - u_t
+// P* = AC/(1+d)
+
+function simMyopic(T, d, u) {
+  // E_{t-1}P_t = P_{t-1};  P_{-1} = P* (start at SS)
+  const pss = AC/(1+d);
+  const P = [], EP = [];
+  let Pprev = pss;
+  for (let t = 0; t < T; t++) {
+    EP.push(Pprev);
+    P.push(cap(AC - d*Pprev - u[t]));
+    Pprev = isNaN(P[t]) ? pss : P[t];
+  }
+  return { P, EP };
+}
+
+function simAdaptive(T, d, lam, u) {
+  // EP_t = lam·P_{t-1} + (1-lam)·EP_{t-1}
+  const pss = AC/(1+d);
+  const P = [], EP = [];
+  let EPprev = pss, Pprev = pss;
+  for (let t = 0; t < T; t++) {
+    const ep = lam*Pprev + (1-lam)*EPprev;
+    EP.push(ep);
+    P.push(cap(AC - d*ep - u[t]));
+    EPprev = ep;
+    Pprev = isNaN(P[t]) ? pss : P[t];
+  }
+  return { P, EP };
+}
+
+function simRational(T, d, rho, u, eps) {
+  // P_t = P* - rho·u_{t-1}/(1+d) - eps_t
+  // E_{t-1}P_t = P* - rho·u_{t-1}/(1+d)
+  const pss = AC/(1+d);
+  const P = [], EP = [];
+  let uprev = 0;  // u_{-1} = 0
+  for (let t = 0; t < T; t++) {
+    const ep = pss - rho*uprev/(1+d);
+    EP.push(ep);
+    P.push(ep - eps[t]);      // = pss - rho*u_{t-1}/(1+d) - eps_t
+    uprev = u[t];
+  }
+  return { P, EP };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CHART HELPERS
+// ═══════════════════════════════════════════════════════════════════
+const TLABELS = Array.from({length:T}, (_,i) => i);
+const baseOpts = {
+  responsive: true, maintainAspectRatio: false,
+  animation: { duration: 250 },
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { grid: { color: '#f0f0f0' }, ticks: { maxTicksLimit: 10, font: { size: 11 } } },
+    y: { grid: { color: '#f0f0f0' }, ticks: { font: { size: 11 } } }
+  }
+};
+
+function mkLine(label, color, data, extra={}) {
+  return { label, data, borderColor: color, backgroundColor: color+'18',
+           borderWidth: 1.8, pointRadius: 0, tension: 0.12, ...extra };
+}
+
+function mkChart(id, datasets, extra={}) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return null;
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: TLABELS, datasets },
+    options: { ...baseOpts, ...extra }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// INIT CHARTS
+// ═══════════════════════════════════════════════════════════════════
+function initCharts() {
+  charts.dyn = mkChart('c-dyn', [
+    mkLine('Myopic',   getVar('--myopic'),   []),
+    mkLine('Adaptive', getVar('--adaptive'), []),
+    mkLine('Rational', getVar('--rational'), []),
+    mkLine('Steady',   '#aaa', [], {borderDash:[5,4], borderWidth:1})
+  ]);
+  charts.errM = mkChart('c-err-m', [mkLine('err', getVar('--myopic'),   [], {borderWidth:1.4})]);
+  charts.errA = mkChart('c-err-a', [mkLine('err', getVar('--adaptive'), [], {borderWidth:1.4})]);
+  charts.errR = mkChart('c-err-r', [mkLine('err', getVar('--rational'), [], {borderWidth:1.4})]);
+
+  const IRF_N = 40;
+  const irfLabels = Array.from({length:IRF_N}, (_,i) => i);
+  charts.irf = mkChart('c-irf', [
+    mkLine('Myopic',   getVar('--myopic'),   []),
+    mkLine('Adaptive', getVar('--adaptive'), []),
+    mkLine('Rational', getVar('--rational'), []),
+    mkLine('Zero',     '#ccc', Array(IRF_N).fill(0), {borderDash:[4,4], borderWidth:1})
+  ], { scales: {...baseOpts.scales} });
+  charts.irf.data.labels = irfLabels;
+}
+
+function getVar(v) {
+  return getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MAIN UPDATE
+// ═══════════════════════════════════════════════════════════════════
+function updateAll() {
+  const { d, lam, rho, sig } = p;
+  const { u, eps } = shocks;
+  const pss = AC/(1+d);
+
+  const my = simMyopic(T, d, u);
+  const ad = simAdaptive(T, d, lam, u);
+  const re = simRational(T, d, rho, u, eps);
+
+  // ── Dynamics chart ──
+  const dc = charts.dyn;
+  dc.data.datasets[0].data   = my.P;
+  dc.data.datasets[0].hidden = !vis.myopic;
+  dc.data.datasets[1].data   = ad.P;
+  dc.data.datasets[1].hidden = !vis.adaptive;
+  dc.data.datasets[2].data   = re.P;
+  dc.data.datasets[2].hidden = !vis.rational;
+  dc.data.datasets[3].data   = Array(T).fill(pss);
+  dc.update();
+
+  // Stability badges
+  const phi = d, stable = phi < 1;
+  document.getElementById('dyn-stats').innerHTML =
+    `<span class="badge info">Myopic eigenvalue |d/b| = ${phi.toFixed(2)}</span>
+     <span class="badge ${stable?'ok':'warn'}">${stable?'✓ Stable under myopic':'✗ Unstable under myopic'}</span>
+     <span class="badge info">RE steady state P* = ${pss.toFixed(3)}</span>`;
+
+  document.getElementById('dyn-insight').innerHTML = stable
+    ? `<strong>Stable regime (d/b = ${phi.toFixed(2)}):</strong> All three schemes eventually produce
+       bounded prices. Notice that myopic (red) oscillates — prices overshoot in alternating periods
+       because suppliers over-respond. Adaptive (orange) dampens this but adjusts sluggishly.
+       Rational (green) tracks shocks cleanly: no systematic deviation from the model-implied price.`
+    : `<strong>Unstable regime (d/b = ${phi.toFixed(2)} &gt; 1):</strong> Myopic expectations produce
+       explosive price oscillations — the cobweb diverges. Adaptive expectations may also be unstable
+       depending on &lambda;. <em>Rational expectations still delivers a unique bounded solution</em>
+       because the market-clearing price expectation exactly neutralises the instability.`;
+
+  // ── Forecast errors ──
+  const errM = my.P.map((x,t) => isNaN(x) ? NaN : x - my.EP[t]);
+  const errA = ad.P.map((x,t) => isNaN(x) ? NaN : x - ad.EP[t]);
+  const errR = re.P.map((x,t) => x - re.EP[t]);
+
+  charts.errM.data.datasets[0].data = errM; charts.errM.update();
+  charts.errA.data.datasets[0].data = errA; charts.errA.update();
+  charts.errR.data.datasets[0].data = errR; charts.errR.update();
+
+  const cleanM = errM.filter(x => !isNaN(x));
+  const cleanA = errA.filter(x => !isNaN(x));
+  renderAcf('acf-m', cleanM, getVar('--myopic'));
+  renderAcf('acf-a', cleanA, getVar('--adaptive'));
+  renderAcf('acf-r', errR,   getVar('--rational'));
+
+  // ── IRF ──
+  const N = 40;
+  const irfU   = Array.from({length:N}, (_,t) => Math.pow(rho,t)); // u_t = rho^t after eps_0=1
+  const irfEps = Array(N).fill(0); irfEps[0] = 1;
+  const zeroU  = Array(N).fill(0);
+
+  const myB = simMyopic(N, d, zeroU);
+  const myS = simMyopic(N, d, irfU);
+  const irfM = myS.P.map((x,t) => cap(x - myB.P[t], 5));
+
+  const adB = simAdaptive(N, d, lam, zeroU);
+  const adS = simAdaptive(N, d, lam, irfU);
+  const irfA = adS.P.map((x,t) => cap(x - adB.P[t], 5));
+
+  // RE IRF: kappa_0 = -1, kappa_j = -rho^j/(1+d) for j>=1
+  const irfR = Array.from({length:N}, (_,j) => j===0 ? -1 : -Math.pow(rho,j)/(1+d));
+
+  const ic = charts.irf;
+  ic.data.datasets[0].data   = irfM; ic.data.datasets[0].hidden = !vis.myopic;
+  ic.data.datasets[1].data   = irfA; ic.data.datasets[1].hidden = !vis.adaptive;
+  ic.data.datasets[2].data   = irfR; ic.data.datasets[2].hidden = !vis.rational;
+  ic.data.datasets[3].data   = Array(N).fill(0);
+  ic.update();
+
+  document.getElementById('irf-insight').innerHTML =
+    `<strong>Current parameters:</strong> &rho; = ${rho.toFixed(2)}, d = ${d.toFixed(2)}.
+     RE impact: &kappa;<sub>0</sub> = &minus;1.
+     Next period: &kappa;<sub>1</sub> = &minus;${rho.toFixed(2)}/(1+${d.toFixed(2)}) = ${(-rho/(1+d)).toFixed(4)}.
+     ${rho<0.15 ? 'With near-zero persistence the shock has almost no lagged effect — prices bounce back immediately.' :
+       rho>0.85 ? 'High persistence (&rho; close to 1) means the shock lingers many periods.' :
+       'Moderate persistence: the shock dissipates over several periods.'}`;
+
+  document.getElementById('irf-formula').innerHTML =
+    `With d = ${d.toFixed(2)}: 1/(1+d) = ${(1/(1+d)).toFixed(4)}.
+     The scaling factor means each period&rsquo;s lingering effect is
+     ${((1/(1+d))*100).toFixed(1)}% of what it would be with perfectly inelastic demand (d→0).`;
+}
+
+function renderAcf(id, arr, color) {
+  const lags = 6;
+  const vals = acf(arr, lags);
+  let html = `<div class="acf-title">Autocorrelation of forecast errors (lags 1–${lags})</div>`;
+  vals.forEach((v, i) => {
+    const pct = Math.min(Math.abs(v)*100, 100).toFixed(1);
+    const sig = Math.abs(v) > 0.22;
+    html += `<div class="acf-row">
+      <span class="acf-lbl">lag ${i+1}</span>
+      <div class="acf-track">
+        <div class="acf-fill" style="width:${pct}%;background:${sig?color:'#ccc'}"></div>
+      </div>
+      <span class="acf-num">${v.toFixed(3)}${sig?' ●':''}</span>
+    </div>`;
+  });
+  document.getElementById(id).innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// EIGENVALUE COMPUTATION
+// ═══════════════════════════════════════════════════════════════════
+function computeEigen() {
+  const a11 = +document.getElementById('m11').value || 0;
+  const a12 = +document.getElementById('m12').value || 0;
+  const a21 = +document.getElementById('m21').value || 0;
+  const a22 = +document.getElementById('m22').value || 0;
+
+  const tr  = a11 + a22;
+  const det = a11*a22 - a12*a21;
+  const disc = tr*tr - 4*det;
+
+  let e1, e2, complex = false;
+  if (disc >= 0) {
+    const sq = Math.sqrt(disc);
+    e1 = { re:(tr+sq)/2, im:0 };
+    e2 = { re:(tr-sq)/2, im:0 };
+  } else {
+    const sq = Math.sqrt(-disc);
+    e1 = { re:tr/2, im: sq/2 };
+    e2 = { re:tr/2, im:-sq/2 };
+    complex = true;
+  }
+
+  const mod = [e1,e2].map(e => Math.sqrt(e.re**2+e.im**2));
+  const ins  = mod.map(m => m < 1-1e-8);
+  const out  = mod.map(m => m > 1+1e-8);
+
+  let cls, cname;
+  if (complex) {
+    if (mod[0] < 1-1e-8)      { cls='Spiral Sink';   cname='spiral-sink'; }
+    else if (mod[0] > 1+1e-8) { cls='Spiral Source'; cname='spiral-source'; }
+    else                       { cls='Centre (periodic)'; cname='center'; }
+  } else {
+    const ni = ins.filter(Boolean).length;
+    if (ni===2)                { cls='Sink (stable)'; cname='sink'; }
+    else if (ni===0)           { cls='Source (unstable)'; cname='source'; }
+    else                       { cls='Saddle Path';   cname='saddle'; }
+  }
+
+  const fmt = e => Math.abs(e.im)<1e-9 ? e.re.toFixed(6)
+    : `${e.re.toFixed(4)} ${e.im>=0?'+':'−'} ${Math.abs(e.im).toFixed(4)}i`;
+
+  const bkMsg = {
+    'sink':         `Both roots inside the unit circle. If both variables are <strong>predetermined</strong>, the system converges to steady state from any initial condition. If a jump variable exists, there are infinitely many bounded equilibria.`,
+    'source':       `Both roots outside the unit circle. The only bounded solution is the steady state — valid if all variables can jump freely.`,
+    'saddle':       `One root inside, one outside — a <strong>saddle path</strong>. Requires exactly <strong>one jump variable</strong> for a unique bounded equilibrium (Blanchard–Kahn). The jump variable moves to put the economy on the stable arm.`,
+    'spiral-sink':  `Complex eigenvalues with modulus ${mod[0].toFixed(4)} &lt; 1. System spirals inward — damped oscillations converging to steady state.`,
+    'spiral-source':`Complex eigenvalues with modulus ${mod[0].toFixed(4)} &gt; 1. System spirals outward — explosive oscillatory dynamics.`,
+    'center':       `Complex eigenvalues on the unit circle (modulus ≈ 1). Neutrally stable — undamped cycles forever. Not typical in macro models.`
+  }[cname] || '';
+
+  document.getElementById('eig-out').style.display = 'block';
+  document.getElementById('eig-stats').innerHTML =
+    `<span class="badge info">tr(A) = ${tr.toFixed(4)}</span>
+     <span class="badge info">det(A) = ${det.toFixed(4)}</span>
+     <span class="badge info">discriminant = ${disc.toFixed(4)}</span>`;
+
+  document.getElementById('eig-display').innerHTML = [e1,e2].map((e,i) =>
+    `<div class="eig-label">Eigenvalue ${i+1}:</div>
+     <div style="margin:0.15rem 0 0.55rem 1rem;">
+       &lambda;<sub>${i+1}</sub> = ${fmt(e)} &nbsp; |&lambda;<sub>${i+1}</sub>| = <strong>${mod[i].toFixed(6)}</strong>
+       &nbsp;<span class="badge ${ins[i]?'ok':'warn'}" style="font-size:0.75rem;padding:0.1rem 0.5rem;">
+         ${ins[i]?'inside unit circle':'outside unit circle'}</span>
+     </div>`).join('');
+
+  document.getElementById('eig-class').innerHTML = `<span class="class-badge ${cname}">${cls}</span>`;
+  document.getElementById('eig-insight').innerHTML = bkMsg;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// WIRING
+// ═══════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+      document.getElementById('params-bar').style.display =
+        btn.dataset.tab === 'eigenvalues' ? 'none' : 'flex';
+    });
+  });
+
+  // Sliders
+  [
+    {id:'sl-d',   valId:'d-val',   key:'d',   dec:2},
+    {id:'sl-lam', valId:'lam-val', key:'lam', dec:2},
+    {id:'sl-rho', valId:'rho-val', key:'rho', dec:2},
+    {id:'sl-sig', valId:'sig-val', key:'sig', dec:2},
+  ].forEach(({id, valId, key, dec}) => {
+    document.getElementById(id).addEventListener('input', function() {
+      p[key] = +this.value;
+      document.getElementById(valId).textContent = p[key].toFixed(dec);
+      shocks = genShocks(T, p.rho, p.sig);
+      updateAll();
+    });
+  });
+
+  // New shocks
+  document.getElementById('btn-shocks').addEventListener('click', () => {
+    shocks = genShocks(T, p.rho, p.sig);
+    updateAll();
+  });
+
+  // Legend toggles (shared for dynamics + IRF tabs via data-s)
+  document.querySelectorAll('.leg').forEach(el => {
+    el.addEventListener('click', () => {
+      const s = el.dataset.s;
+      vis[s] = !vis[s];
+      // toggle all legends with this data-s
+      document.querySelectorAll(`.leg[data-s="${s}"]`).forEach(x => {
+        x.classList.toggle('on',  vis[s]);
+        x.classList.toggle('off', !vis[s]);
+      });
+      updateAll();
+    });
+  });
+
+  // Eigenvalues
+  document.getElementById('btn-eig').addEventListener('click', computeEigen);
+  ['m11','m12','m21','m22'].forEach(id =>
+    document.getElementById(id).addEventListener('keydown', e => { if(e.key==='Enter') computeEigen(); })
+  );
+  document.querySelectorAll('.preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [a,b,c,d] = btn.dataset.m.split(',').map(Number);
+      document.getElementById('m11').value = a;
+      document.getElementById('m12').value = b;
+      document.getElementById('m21').value = c;
+      document.getElementById('m22').value = d;
+      computeEigen();
+    });
+  });
+
+  // Boot
+  shocks = genShocks(T, p.rho, p.sig);
+  initCharts();
+  updateAll();
+  computeEigen();
+});
+</script>
+</body>
+</html>
